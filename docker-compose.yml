@@ -1,0 +1,101 @@
+# docker-compose.yml
+# Brings up Postgres (source of truth), Redis (streams + feature store + pub/sub),
+# the API, and the worker.
+#
+# `name:` pins the compose PROJECT name to `frauddet`, so volumes/networks are
+# created as frauddet_* and do NOT collide with the old `fraud-detection_*`
+# artifacts left over from the earlier stalled attempt.
+name: frauddet
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: frauddet-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fraud_db}
+      POSTGRES_USER: ${POSTGRES_USER:-fraud_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fraud_password}
+    ports:
+      - "5432:5432"   # exposed so a locally-run uvicorn (and psql) can connect during dev
+    volumes:
+      - pgdata:/var/lib/postgresql/data   # persist data across container restarts
+    healthcheck:
+      # Other services (added later) wait on this via depends_on.condition=service_healthy,
+      # so the API/worker never start before the DB can accept connections.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fraud_user} -d ${POSTGRES_DB:-fraud_db}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: frauddet-redis
+    # appendonly => AOF persistence, so the stream + feature store survive a
+    # Redis restart instead of vanishing. Relevant to the "what if Redis dies" failure mode.
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ---- Application image (shared by api + worker) ----
+  # Both build the same image once and run different commands. Inside the compose
+  # network they reach Postgres/Redis by SERVICE NAME (postgres/redis), so app<->infra
+  # calls stay on the fast Docker network instead of crossing the host<->VM proxy —
+  # which is what makes the load-test numbers realistic.
+  api:
+    build: .
+    image: frauddet-app
+    container_name: frauddet-api
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-fraud_user}:${POSTGRES_PASSWORD:-fraud_password}@postgres:5432/${POSTGRES_DB:-fraud_db}
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me}
+      CLIENT_ID: ${CLIENT_ID:-demo-client}
+      CLIENT_SECRET: ${CLIENT_SECRET:-demo-secret}
+      INGEST_MODE: ${INGEST_MODE:-stream}   # 'sync' | 'stream' — the A/B benchmark switch
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      # python (no curl in the slim image); urlopen raises if the API isn't serving.
+      test: "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\" || exit 1"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    volumes:
+      # Dev bind mount: run current code without rebuilding. The image also bakes the
+      # code (Dockerfile), so it still runs standalone for the one-command deliverable.
+      - ./app:/app/app
+      - ./schema.sql:/app/schema.sql
+      - ./ml:/app/ml                # the trained Isolation Forest model
+      - ./dashboard:/app/dashboard  # static dashboard served by the API
+
+  worker:
+    build: .
+    image: frauddet-app
+    # No container_name => `docker compose up --scale worker=N` can run several.
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-fraud_user}:${POSTGRES_PASSWORD:-fraud_password}@postgres:5432/${POSTGRES_DB:-fraud_db}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes:
+      - ./app:/app/app
+      - ./schema.sql:/app/schema.sql
+      - ./ml:/app/ml          # the trained Isolation Forest model
+
+volumes:
+  pgdata:     # => frauddet_pgdata (fresh, separate from the preserved old volume)
+  redisdata:  # => frauddet_redisdata (Redis AOF)

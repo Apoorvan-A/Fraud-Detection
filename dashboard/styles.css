@@ -1,0 +1,43 @@
+:root {
+  --bg: #0e1116; --panel: #161b22; --line: #283041; --text: #e6edf3;
+  --muted: #8b949e; --accent: #58a6ff;
+  --low: #9e6a03; --med: #bb8009; --high: #da3633;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.5 -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+}
+header {
+  padding: 16px 24px; border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; background: var(--bg); z-index: 1;
+}
+h1 { font-size: 16px; margin: 0; font-weight: 600; }
+.status { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 13px; }
+.count b { color: var(--text); }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); display: inline-block; margin-right: 6px; }
+.dot.on { background: #2ea043; box-shadow: 0 0 6px #2ea043; }
+.dot.off { background: var(--high); }
+main { padding: 16px 24px; }
+table { width: 100%; border-collapse: collapse; }
+thead th {
+  text-align: left; font-weight: 600; color: var(--muted); font-size: 12px;
+  text-transform: uppercase; letter-spacing: .04em; padding: 8px 10px; border-bottom: 1px solid var(--line);
+}
+tbody td { padding: 9px 10px; border-bottom: 1px solid var(--panel); white-space: nowrap; }
+tbody tr:hover { background: var(--panel); }
+.amt { font-variant-numeric: tabular-nums; }
+.score { display: inline-block; min-width: 30px; text-align: center; padding: 2px 8px; border-radius: 10px; font-weight: 700; color: #fff; }
+.sev-low { background: var(--low); }
+.sev-med { background: var(--med); }
+.sev-high { background: var(--high); }
+.badge {
+  display: inline-block; padding: 2px 7px; margin: 1px; border-radius: 10px;
+  background: #21262d; border: 1px solid var(--line); color: var(--accent); font-size: 12px; cursor: help;
+}
+/* AI explanation cell wraps (the rest of the table is nowrap); the muted "…" is the
+   pending state until the async explanation arrives. The rule badges remain the fallback. */
+td.explain { white-space: normal; max-width: 380px; color: var(--text); font-size: 13px; }
+td.explain .muted { color: var(--muted); }
+.empty { color: var(--muted); padding: 32px 10px; text-align: center; }

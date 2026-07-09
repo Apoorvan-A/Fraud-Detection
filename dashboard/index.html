@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fraud Detection — Live Flags</title>
+  <!-- Plain HTML/JS/CSS — no build step. -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <h1>Fraud Detection — Live Flagged Transactions</h1>
+    <div class="status">
+      <span id="dot" class="dot"></span>
+      <span id="status-text">connecting…</span>
+      <span class="count">flagged this session: <b id="count">0</b></span>
+    </div>
+  </header>
+
+  <main>
+    <table id="feed">
+      <thead>
+        <tr>
+          <th>time</th><th>user</th><th>amount</th><th>merchant</th>
+          <th>category</th><th>score</th><th>ML</th><th>rules fired</th>
+          <th>AI explanation</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="empty" class="empty">Waiting for flagged transactions… run the simulator to generate traffic.</p>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# Keep the build context (and image) small + never bake secrets/test assets in.
+.git/
+.venv/
+tests/
+loadtest/
+ml/model/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.env.*
+*.md
+.gitignore
+.gitattributes
+Dockerfile
+docker-compose.yml

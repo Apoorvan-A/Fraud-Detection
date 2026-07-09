@@ -1,0 +1,13 @@
+# Normalize line endings to LF in the repo so Linux containers (Dockerfile
+# entrypoints, shell scripts) are not broken by Windows CRLF.
+* text=auto eol=lf
+
+# Windows-only batch files keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Treat these as binary (no EOL conversion).
+*.png binary
+*.jpg binary
+*.joblib binary
+*.pkl binary
